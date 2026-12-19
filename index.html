@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Haco</title>
+  <meta name="application-name" content="Haco" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Haco" />
+  <meta name="theme-color" content="#0F766E" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <style>
+    :root { --bg: #F2F2F7; --surface: #FFFFFF; --sub: #EFEFF4; --border: rgba(60, 60, 67, 0.14); --text: #1C1C1E; --muted: #636366; --accent: #0F766E; --danger: #B91C1C; --err-bg: #FEF2F2; --err-bd: #FECACA; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #000000; --surface: #1C1C1E; --sub: #2C2C2E; --border: rgba(255, 255, 255, 0.14); --text: #F2F2F7; --muted: #AEAEB2; --accent: #14B8A6; --danger: #FF6B6B; --err-bg: rgba(255, 69, 58, 0.16); --err-bd: rgba(255, 69, 58, 0.35); }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100dvh;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .box {
+      width: 100%; max-width: 390px; background: var(--surface);
+      border: 0.5px solid var(--border); border-radius: 16px; padding: 24px 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .brand img { width: 36px; height: 36px; border-radius: 9px; border: 0.5px solid var(--border); }
+    .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .desc { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 16px; }
+    .link-card { background: var(--sub); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+    .link-row { display: flex; gap: 6px; align-items: center; }
+    .field { margin-bottom: 12px; }
+    .field label, .link-card label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    input {
+      width: 100%; padding: 10px 12px; border: 0.5px solid var(--border); border-radius: 10px;
+      font-size: 16px; color: var(--text); background: var(--surface); min-height: 44px;
+    }
+    .btn {
+      width: 100%; padding: 11px 14px; border-radius: 10px; border: none;
+      background: var(--accent); color: #FFFFFF; font-size: 15px; font-weight: 600;
+      cursor: pointer; min-height: 44px; white-space: nowrap;
+    }
+    .btn.compact { width: auto; padding: 0 16px; flex-shrink: 0; }
+    .btn.sub { background: var(--sub); color: var(--text); margin-top: 8px; }
+    details.manual-fold { margin-top: 4px; }
+    details.manual-fold summary { font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; padding: 6px 0; list-style: none; }
+    .status { font-size: 14px; color: var(--muted); text-align: center; padding: 12px 0; line-height: 1.6; }
+    .err { font-size: 12px; color: var(--danger); background: var(--err-bg); border: 0.5px solid var(--err-bd); border-radius: 10px; padding: 10px; margin-bottom: 12px; line-height: 1.5; display: none; }
+    .spinner {
+      width: 24px; height: 24px; border: 2px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; margin: 0 auto 10px; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="box" id="loadingBox" style="display:none;">
+    <div class="spinner"></div>
+    <div class="status" id="loadingMsg">Haco を読み込んでいます...</div>
+    <button type="button" class="btn sub" id="btnResetConn" style="display:none;">接続設定をやり直す</button>
+  </div>
+
+  <div class="box" id="setupBox" style="display:none;">
+    <div class="brand">
+      <img src="./icon-192.png" alt="Haco" />
+      <h1>Haco</h1>
+    </div>
+    <p class="desc">家族から届いたセットアップリンクを貼り付けるか、接続先 URL と合言葉を入力してください。初回のみ設定すれば、以降は自動で最新化されます。</p>
+    <div class="err" id="setupErr"></div>
+
+    <div class="link-card">
+      <label for="inSetupLink">家族用セットアップリンクでかんたん接続</label>
+      <div class="link-row">
+        <input type="text" id="inSetupLink" placeholder="届いたリンクを貼り付け" autocomplete="off" />
+        <button type="button" class="btn compact" id="btnConnectLink">接続</button>
+      </div>
+    </div>
+
+    <details class="manual-fold" id="manualFold">
+      <summary>URL と合言葉を手入力する場合</summary>
+      <div style="margin-top: 10px;">
+        <div class="field">
+          <label for="inUrl">接続先 URL</label>
+          <input type="url" id="inUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="inToken">合言葉トークン</label>
+          <input type="password" id="inToken" placeholder="設定した合言葉" autocomplete="off" />
+        </div>
+        <button type="button" class="btn" id="btnConnect">接続して起動</button>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    (function () {
+      var URL_KEY = "haco_api_url_v9";
+      var TOKEN_KEY = "haco_api_token_v9";
+      var HTML_KEY = "haco_shell_html_v1";
+      var UPDATED_KEY = "haco_shell_updated_v1";
+      var VER_KEY = "haco_shell_ver_v1";
+
+      function decodeSetupPayload(str) {
+        try {
+          var raw = String(str || "").trim();
+          if (!raw) return null;
+          var hashIdx = raw.indexOf("#setup=");
+          if (hashIdx !== -1) raw = raw.slice(hashIdx + 7);
+          var qIdx = raw.indexOf("setup=");
+          if (hashIdx === -1 && qIdx !== -1) raw = raw.slice(qIdx + 6);
+          raw = raw.split(/[&#\s]/)[0];
+          if (!raw) return null;
+          var b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var jsonStr = (typeof TextDecoder === "function") ? new TextDecoder().decode(bytes) : decodeURIComponent(escape(bin));
+          var obj = JSON.parse(jsonStr);
+          if (!obj || typeof obj.u !== "string" || typeof obj.t !== "string") return null;
+          var u = obj.u.trim(), t = obj.t.trim();
+          if (!/^https:\/\/script\.google\.com\/macros\/s\//i.test(u) || !t) return null;
+          return { url: u, token: t };
+        } catch (e) { return null; }
+      }
+
+      function saveConn(u, t) {
+        try {
+          localStorage.setItem(URL_KEY, u);
+          localStorage.setItem(TOKEN_KEY, t);
+          localStorage.removeItem(HTML_KEY);
+          localStorage.removeItem(UPDATED_KEY);
+        } catch (e) {}
+      }
+
+      function showSetup(errMsg) {
+        document.getElementById("loadingBox").style.display = "none";
+        document.getElementById("setupBox").style.display = "block";
+        var u = "", t = "";
+        try { u = localStorage.getItem(URL_KEY) || ""; t = localStorage.getItem(TOKEN_KEY) || ""; } catch (e) {}
+        document.getElementById("inUrl").value = u;
+        document.getElementById("inToken").value = t;
+        var errEl = document.getElementById("setupErr");
+        if (errMsg) { errEl.textContent = errMsg; errEl.style.display = "block"; }
+        else { errEl.style.display = "none"; }
+      }
+
+      function mountHtml(appHtml) {
+        document.open();
+        document.write(appHtml);
+        document.close();
+      }
+
+      function fetchAndBoot(apiUrl, apiToken) {
+        document.getElementById("setupBox").style.display = "none";
+        document.getElementById("loadingBox").style.display = "block";
+        document.getElementById("loadingMsg").textContent = "最新の Haco を取得しています...";
+        document.getElementById("btnResetConn").style.display = "none";
+
+        fetch(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "getAppBundle", payload: {}, token: apiToken })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (!res || !res.ok || !res.html) {
+              throw new Error((res && res.error) ? res.error : "アプリ本体の取得に失敗しました");
+            }
+            try {
+              localStorage.setItem(HTML_KEY, res.html);
+              if (res.updated) localStorage.setItem(UPDATED_KEY, res.updated);
+              if (res.version) localStorage.setItem(VER_KEY, res.version);
+            } catch (e) {}
+            mountHtml(res.html);
+          })
+          .catch(function (err) {
+            showSetup("接続できませんでした: " + (err && err.message ? err.message : String(err)));
+          });
+      }
+
+      document.getElementById("btnConnectLink").addEventListener("click", function () {
+        var parsed = decodeSetupPayload(document.getElementById("inSetupLink").value);
+        if (!parsed) { showSetup("有効なセットアップリンクではありません。コピーし直してお試しください。"); return; }
+        saveConn(parsed.url, parsed.token);
+        fetchAndBoot(parsed.url, parsed.token);
+      });
+
+      document.getElementById("btnConnect").addEventListener("click", function () {
+        var u = (document.getElementById("inUrl").value || "").trim();
+        var t = (document.getElementById("inToken").value || "").trim();
+        if (!u || !t) { showSetup("URL と合言葉トークンの両方を入力してください。"); return; }
+        saveConn(u, t);
+        fetchAndBoot(u, t);
+      });
+
+      document.getElementById("btnResetConn").addEventListener("click", function () { showSetup(""); });
+
+      // 0. Register Service Worker (iOS PWA Web Push & App Badge) & preserve deep-link hash
+      try {
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
+        }
+        if (typeof navigator.clearAppBadge === "function") {
+          navigator.clearAppBadge().catch(function () {});
+        }
+        if (window.location.hash && window.location.hash.indexOf("setup=") === -1) {
+          sessionStorage.setItem("haco_deeplink_hash", window.location.hash);
+        }
+      } catch (e) {}
+
+      // 1. Check #setup=... or ?setup=... first (family setup link auto-connect)
+      var urlSource = (window.location.hash && window.location.hash.indexOf("setup=") !== -1)
+        ? window.location.hash
+        : (window.location.search && window.location.search.indexOf("setup=") !== -1 ? window.location.search : "");
+      if (urlSource) {
+        var fromLink = decodeSetupPayload(urlSource);
+        if (fromLink) {
+          saveConn(fromLink.url, fromLink.token);
+          if (window.history && typeof window.history.replaceState === "function") {
+            try { window.history.replaceState(null, "", window.location.pathname); } catch (e) {}
+          }
+          fetchAndBoot(fromLink.url, fromLink.token);
+          return;
+        }
+      }
+
+      // 2. Normal boot sequence
+      var savedUrl = "", savedToken = "", cachedHtml = "";
+      try {
+        savedUrl = localStorage.getItem(URL_KEY) || "";
+        savedToken = localStorage.getItem(TOKEN_KEY) || "";
+        cachedHtml = localStorage.getItem(HTML_KEY) || "";
+      } catch (e) {}
+
+      if (!savedUrl || !savedToken) {
+        showSetup("");
+      } else if (cachedHtml && cachedHtml.indexOf("<!DOCTYPE html>") !== -1) {
+        mountHtml(cachedHtml);
+      } else {
+        fetchAndBoot(savedUrl, savedToken);
+      }
+    })();
+  </script>
+</body>
+</html>
